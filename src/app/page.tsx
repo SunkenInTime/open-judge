@@ -4,11 +4,12 @@ import {
   ArrowRight,
   BarChart3,
   Check,
-  ClipboardList,
   Database,
   FileDown,
   KeyRound,
+  ListChecks,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
   Trophy,
@@ -103,8 +104,12 @@ export default function Home() {
   const [hackathonCode, setHackathonCode] = useState("OPEN-2026");
   const [judgeName, setJudgeName] = useState("");
   const [judgeReady, setJudgeReady] = useState(false);
+  const [judgeStep, setJudgeStep] = useState<"access" | "find" | "rate">(
+    "access",
+  );
+  const [returnedToFind, setReturnedToFind] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState("1");
+  const [selectedId, setSelectedId] = useState("");
   const [criteria, setCriteria] = useState(initialCriteria);
   const [submissions, setSubmissions] = useState(initialSubmissions);
   const [devpostUrl, setDevpostUrl] = useState(
@@ -165,6 +170,9 @@ export default function Home() {
       }),
     );
     setDraftScores({});
+    setSelectedId("");
+    setReturnedToFind(true);
+    setJudgeStep("find");
   }
 
   async function importRows(rows: HackathonResultRow[], source: string) {
@@ -191,7 +199,9 @@ export default function Home() {
           scores: {},
         })),
       );
-      setSelectedId(rows[0]?.devpostUrl ?? selectedId);
+      setSelectedId("");
+      setReturnedToFind(false);
+      setJudgeStep(judgeReady ? "find" : "access");
       setImportStatus(
         `${source}: ${result.inserted} new, ${result.updated} updated, ${result.total} total.`,
       );
@@ -229,14 +239,9 @@ export default function Home() {
     <main className="min-h-screen bg-[#f8f7f4] text-stone-950">
       <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-5 sm:px-7 lg:px-10">
         <header className="flex flex-col gap-4 border-b border-stone-250 pb-5 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-600">
-              <ShieldCheck className="size-4" />
-              Open Judge
-            </div>
-            <h1 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-stone-950 sm:text-4xl">
-              One clean workspace for Devpost imports, judging, and rankings.
-            </h1>
+          <div className="flex items-center gap-2 text-sm font-medium text-stone-600">
+            <ShieldCheck className="size-4" />
+            Open Judge
           </div>
           <div className="inline-grid h-10 grid-cols-2 rounded-md border border-stone-250 bg-white p-1">
             <button
@@ -259,53 +264,115 @@ export default function Home() {
         </header>
 
         {mode === "judge" ? (
-          <section className="grid flex-1 gap-6 py-6 lg:grid-cols-[360px_1fr]">
-            <aside className="space-y-5">
-              <div className="border-b border-stone-250 pb-5">
-                <h2 className="text-lg font-semibold">Judge access</h2>
-                <p className="mt-1 text-sm leading-6 text-stone-600">
-                  Enter the hackathon code, identify yourself, then search the
-                  team in front of you.
-                </p>
-              </div>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="code">Hackathon code</Label>
-                  <div className="relative">
-                    <KeyRound className="absolute left-3 top-3 size-4 text-stone-400" />
-                    <Input
-                      id="code"
-                      className="pl-9 uppercase"
-                      value={hackathonCode}
-                      onChange={(event) => setHackathonCode(event.target.value)}
-                    />
+          <section className="flex flex-1 flex-col gap-6 py-6">
+            <div className="grid gap-3 border-b border-stone-250 pb-5 md:grid-cols-4">
+              {[
+                ["access", "Access"],
+                ["find", "Find team"],
+                ["rate", "Rate"],
+                ["return", "Back to teams"],
+              ].map(([step, label], index) => {
+                const isActive =
+                  step === judgeStep ||
+                  (step === "return" && judgeStep === "find" && returnedToFind);
+                const isComplete =
+                  (step === "access" && judgeReady) ||
+                  (step === "find" && judgeStep === "rate") ||
+                  (step === "rate" && returnedToFind);
+                return (
+                  <div
+                    key={step}
+                    className={`flex min-h-16 items-center gap-3 rounded-md border px-3 ${
+                      isActive
+                        ? "border-stone-950 bg-white"
+                        : "border-stone-250 bg-transparent"
+                    }`}
+                  >
+                    <span
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                        isComplete
+                          ? "bg-stone-950 text-white"
+                          : isActive
+                            ? "border border-stone-950 text-stone-950"
+                            : "border border-stone-250 text-stone-500"
+                      }`}
+                    >
+                      {isComplete ? <Check className="size-3.5" /> : index + 1}
+                    </span>
+                    <span className="text-sm font-medium text-stone-800">
+                      {label}
+                    </span>
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="judge">Judge name</Label>
-                  <div className="relative">
-                    <UserRound className="absolute left-3 top-3 size-4 text-stone-400" />
-                    <Input
-                      id="judge"
-                      className="pl-9"
-                      placeholder="Dara"
-                      value={judgeName}
-                      onChange={(event) => setJudgeName(event.target.value)}
-                    />
-                  </div>
-                </div>
-                <Button
-                  className="w-full"
-                  disabled={!hackathonCode.trim() || !judgeName.trim()}
-                  onClick={() => setJudgeReady(true)}
-                >
-                  Start judging
-                  <ArrowRight />
-                </Button>
-              </div>
+                );
+              })}
+            </div>
 
-              <div className="space-y-3 border-t border-stone-250 pt-5">
-                <Label htmlFor="search">Find a team</Label>
+            {judgeStep === "access" ? (
+              <section className="mx-auto w-full max-w-xl space-y-5 py-8">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight">
+                    Judge access
+                  </h2>
+                  <p className="mt-1 text-sm leading-6 text-stone-600">
+                    Enter the event code and your name to begin.
+                  </p>
+                </div>
+                <div className="space-y-4 border-y border-stone-250 py-5">
+                  <div className="space-y-2">
+                    <Label htmlFor="code">Hackathon code</Label>
+                    <div className="relative">
+                      <KeyRound className="absolute left-3 top-3 size-4 text-stone-400" />
+                      <Input
+                        id="code"
+                        className="pl-9 uppercase"
+                        value={hackathonCode}
+                        onChange={(event) => setHackathonCode(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="judge">Judge name</Label>
+                    <div className="relative">
+                      <UserRound className="absolute left-3 top-3 size-4 text-stone-400" />
+                      <Input
+                        id="judge"
+                        className="pl-9"
+                        placeholder="Dara"
+                        value={judgeName}
+                        onChange={(event) => setJudgeName(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full"
+                    disabled={!hackathonCode.trim() || !judgeName.trim()}
+                    onClick={() => {
+                      setJudgeReady(true);
+                      setSelectedId("");
+                      setReturnedToFind(false);
+                      setJudgeStep("find");
+                    }}
+                  >
+                    Continue to teams
+                    <ArrowRight />
+                  </Button>
+                </div>
+              </section>
+            ) : null}
+
+            {judgeStep === "find" ? (
+              <section className="mx-auto w-full max-w-3xl space-y-5 py-5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h2 className="text-2xl font-semibold tracking-tight">
+                      Find a team
+                    </h2>
+                    <p className="mt-1 text-sm leading-6 text-stone-600">
+                      Search the project in front of you, then open its scorecard.
+                    </p>
+                  </div>
+                  <Badge>{judgeName || "Judge"}</Badge>
+                </div>
                 <div className="relative">
                   <Search className="absolute left-3 top-3 size-4 text-stone-400" />
                   <Input
@@ -320,86 +387,97 @@ export default function Home() {
                   {filteredSubmissions.map((submission) => (
                     <button
                       key={submission.id}
-                      className={`flex w-full items-center justify-between gap-4 px-1 py-3 text-left ${
-                        selectedId === submission.id ? "text-stone-950" : "text-stone-600"
-                      }`}
-                      onClick={() => setSelectedId(submission.id)}
+                      className="grid w-full gap-3 px-1 py-4 text-left transition-colors hover:bg-white sm:grid-cols-[1fr_auto] sm:items-center"
+                      onClick={() => {
+                        setSelectedId(submission.id);
+                        setReturnedToFind(false);
+                        setJudgeStep("rate");
+                      }}
                     >
                       <span>
-                        <span className="block text-sm font-medium">
+                        <span className="block text-base font-semibold text-stone-950">
                           {submission.team}
                         </span>
-                        <span className="block text-xs text-stone-500">
+                        <span className="block text-sm text-stone-500">
                           {submission.project}
                         </span>
                       </span>
-                      <Badge>{submission.track}</Badge>
+                      <span className="flex items-center gap-3">
+                        <Badge>{submission.track}</Badge>
+                        <ArrowRight className="size-4 text-stone-500" />
+                      </span>
                     </button>
                   ))}
                 </div>
-              </div>
-            </aside>
+              </section>
+            ) : null}
 
-            <section className="border-l-0 border-stone-250 lg:border-l lg:pl-8">
-              {selectedSubmission ? (
-                <div className="mx-auto max-w-3xl">
-                  <div className="flex flex-col gap-4 border-b border-stone-250 pb-5 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <Badge>{selectedSubmission.track}</Badge>
-                      <h2 className="mt-3 text-2xl font-semibold tracking-tight">
-                        {selectedSubmission.team}
-                      </h2>
-                      <p className="mt-1 text-sm text-stone-600">
-                        {selectedSubmission.project} · {selectedSubmission.url}
-                      </p>
-                    </div>
-                    <Button disabled={!judgeReady}>
-                      <ClipboardList />
-                      Okay, judge
-                    </Button>
+            {judgeStep === "rate" && selectedSubmission ? (
+              <section className="mx-auto w-full max-w-3xl py-5">
+                <div className="flex flex-col gap-4 border-b border-stone-250 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <Badge>{selectedSubmission.track}</Badge>
+                    <h2 className="mt-3 text-2xl font-semibold tracking-tight">
+                      {selectedSubmission.team}
+                    </h2>
+                    <p className="mt-1 text-sm text-stone-600">
+                      {selectedSubmission.project} · {selectedSubmission.url}
+                    </p>
                   </div>
-                  <div className="mt-6 space-y-4">
-                    {criteria.map((criterion) => (
-                      <div
-                        key={criterion.id}
-                        className="grid gap-3 border-b border-stone-200 pb-4 sm:grid-cols-[1fr_160px]"
-                      >
-                        <div>
-                          <Label htmlFor={criterion.id}>{criterion.name}</Label>
-                          <p className="mt-1 text-sm text-stone-500">
-                            Score out of {criterion.maxPoints}. Current average:{" "}
-                            {average(
-                              selectedSubmission.scores[criterion.id] ?? [],
-                            ).toFixed(1)}
-                          </p>
-                        </div>
-                        <Input
-                          id={criterion.id}
-                          type="number"
-                          min={0}
-                          max={criterion.maxPoints}
-                          placeholder={`0-${criterion.maxPoints}`}
-                          value={draftScores[criterion.id] ?? ""}
-                          onChange={(event) =>
-                            setDraftScores((current) => ({
-                              ...current,
-                              [criterion.id]: event.target.value,
-                            }))
-                          }
-                        />
-                      </div>
-                    ))}
-                    <Button
-                      disabled={!judgeReady || !Object.keys(draftScores).length}
-                      onClick={submitScores}
-                    >
-                      <Check />
-                      Submit scores
-                    </Button>
-                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedId("");
+                      setDraftScores({});
+                      setReturnedToFind(true);
+                      setJudgeStep("find");
+                    }}
+                  >
+                    <RotateCcw />
+                    Back to teams
+                  </Button>
                 </div>
-              ) : null}
-            </section>
+                <div className="mt-6 space-y-4">
+                  {criteria.map((criterion) => (
+                    <div
+                      key={criterion.id}
+                      className="grid gap-3 border-b border-stone-200 pb-4 sm:grid-cols-[1fr_160px]"
+                    >
+                      <div>
+                        <Label htmlFor={criterion.id}>{criterion.name}</Label>
+                        <p className="mt-1 text-sm text-stone-500">
+                          Score out of {criterion.maxPoints}. Current average:{" "}
+                          {average(
+                            selectedSubmission.scores[criterion.id] ?? [],
+                          ).toFixed(1)}
+                        </p>
+                      </div>
+                      <Input
+                        id={criterion.id}
+                        type="number"
+                        min={0}
+                        max={criterion.maxPoints}
+                        placeholder={`0-${criterion.maxPoints}`}
+                        value={draftScores[criterion.id] ?? ""}
+                        onChange={(event) =>
+                          setDraftScores((current) => ({
+                            ...current,
+                            [criterion.id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                  <Button
+                    disabled={!Object.keys(draftScores).length}
+                    onClick={submitScores}
+                  >
+                    <ListChecks />
+                    Submit and find next team
+                  </Button>
+                </div>
+              </section>
+            ) : null}
           </section>
         ) : (
           <section className="grid flex-1 gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_420px]">
